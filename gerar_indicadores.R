@@ -20,6 +20,11 @@ colunas_padrao <- c(
 
 deletar_fontes <- FALSE # TRUE para deletar fontes após gerar indicadores
 
+# Função para testar se os data frames criados estão vazios
+tem.dados <- function(df) {
+	is.data.frame(df) && nrow(df) > 0
+}
+
 # Função para padronizar o nome das colunas de "ano", "cod_pais" e "valor"
 padronizar.nomes <- function(.col_names) {
 	
@@ -50,6 +55,9 @@ traduzir.ISO3 <- function(.cod_paises, .padrao = "ISO3") {
 # Função formatar os indicadores.
 fmt.indicador <- function(df, .cod_ind, .nome_df) {
 
+	# testar se os data frames criados estão vazios
+	if (!tem.dados(df)) return(NULL)
+
 	# renomear colunas
 	colnames(df) <- padronizar.nomes(colnames(df))
 
@@ -59,28 +67,47 @@ fmt.indicador <- function(df, .cod_ind, .nome_df) {
 	}
 
 	# adicionar código do indicador e tipo de categoria de desagregação
-	df$cod_indicador  <- .cod_ind
-	df$tipo_categoria <- .nome_df
+	df$cod_indicador  <- rep(.cod_ind, nrow(df))
+	df$tipo_categoria <- rep(.nome_df, nrow(df))
 
 	# quando não existem categorias de desagregação
 	if (.nome_df %in% c("total", "percentual")) {
 		df$nome_especificacao <- df$tipo_categoria
 	}
 
+	# validar se a base alterada preservou todas as colunas necessárias
+	faltantes <- setdiff(colunas_padrao, colnames(df))
+	if (length(faltantes) > 0) {
+		stop(sprintf(
+			"Colunas ausentes após alteração na fonte: %s",
+			paste(faltantes, collapse = ", ")
+		), call. = FALSE)
+	}
+
+	df <- df[, colunas_padrao]
+
+	# descartar sub-tabela se todos os valores estiverem ausentes (NA)
+	if (all(is.na(df$valor))) return(NULL)
+
 	return(df)
 }
 
 # Funções para salvar indicadores
 salvar.csv <- function(df, .cod_ind, .nome_df) {
+	if (!tem.dados(df)) return(invisible(FALSE))
 	df <- df[, colunas_padrao]
 	pasta <- file.path(output_dir, .cod_ind)
 	if (!dir.exists(pasta)) dir.create(pasta)
 	arquivo <- file.path(pasta, paste0(.cod_ind, "_", .nome_df, ".csv"))
 	write.csv(df, arquivo, row.names = FALSE, fileEncoding = "UTF-8")
+	invisible(TRUE)
 }
 
 # Função para processar listas de indicadores, formatando e salvando o CSV
 processar.lista <- function(l, .nome_lista) {
+
+	if (!is.list(l) || length(l) == 0) return(invisible(NULL))
+
 	cod_ind <- toupper(.nome_lista)
 	lapply(names(l), function(nome_df) {
 		df <- fmt.indicador(l[[nome_df]], cod_ind, nome_df)
