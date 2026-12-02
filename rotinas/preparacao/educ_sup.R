@@ -123,15 +123,15 @@ dados_unesco <- read.csv(arq_unesco, colClasses = colunas_unesco)
 
 # 1. Função para agregar a base da OCDE. Ao usá-la, é necessário excluir
 # .. linhas que possuem "Totais" já agregados e que não serão agrupadas.
-agregar <- function(dados, .ref_var = NULL, .estrito = TRUE) {
-	agrupadores <- c("REF_AREA", "TIME_PERIOD", .ref_var)
+agregar <- function(dados, ref_var = NULL, estrito = TRUE) {
+	agrupadores <- c("REF_AREA", "TIME_PERIOD", ref_var)
 	form <- reformulate(termlabels = agrupadores, response = "OBS_VALUE")
 	
-	# se .estrito = TRUE, qualquer NA invalida a soma
-	# se .estrito = FALSE, soma o que estiver disponível
+	# se .estrit = TRUE, qualquer NA invalida a soma
+	# se .estrit = FALSE, soma o que estiver disponível
 	soma_estrita <- function(x) {
 		if (all(is.na(x))) return(NA_real_)
-		sum(x, na.rm = !.estrito)
+		sum(x, na.rm = !.estrit)
 	}
 	aggregate(
 		form,
@@ -143,18 +143,22 @@ agregar <- function(dados, .ref_var = NULL, .estrito = TRUE) {
 
 # 2. Função para gerar blocos de agregações de campo de estudo, sexo,
 # .. tipo de instituição e total de concluintes/titulados e matriculados
-agregar.bloco <- function(dados, .medida = "GRAD", .nivel = NULL, .stem = FALSE) {
-
+agregar.bloco <- function(
+	dados,
+	medida = "GRAD",
+	nivel = NULL,
+	stem = FALSE
+) {
 	# filtros iniciais
-	df <- dados[dados$MEASURE == .medida, ]
-	if (!is.null(.nivel)) {
-		df <- df[df$EDUCATION_LEV == .nivel, ]
+	df <- dados[dados$MEASURE == medida, ]
+	if !is.null(.nivel)) {
+		df <- df[df$EDUCATION_LEV == nivel, ]
 	}
 
 	# áreas STEM (não é possível desagregar por tipo de instituição).
 	# Ver a saída do comando:
 	# ```table(dados_ocde$EDUCATION_FIELD, dados_ocde$INST_TYPE_EDU)```
-	if (.stem) {
+	if .stem) {
 		df_stem <- df[
 			df$EDUCATION_FIELD %in% c("F05", "F06", "F07") &
 			df$INST_TYPE_EDU == "INST_EDU",
@@ -202,29 +206,29 @@ agregar.bloco <- function(dados, .medida = "GRAD", .nivel = NULL, .stem = FALSE)
 
 # 1.1 Concluintes e titulados em todas as áreas
 ct_conctot   <- agregar.bloco(dados_ocde)
-ct_bachareis <- agregar.bloco(dados_ocde, .nivel = "ISCED11_6")
-ct_mestres   <- agregar.bloco(dados_ocde, .nivel = "ISCED11_7")
-ct_doutores  <- agregar.bloco(dados_ocde, .nivel = "ISCED11_8")
+ct_bachareis <- agregar.bloco(dados_ocde, nivel = "ISCED11_6")
+ct_mestres   <- agregar.bloco(dados_ocde, nivel = "ISCED11_7")
+ct_doutores  <- agregar.bloco(dados_ocde, nivel = "ISCED11_8")
 
 # 1.2 Concluintes e titulados em áreas STEM
-ct_concstem <- agregar.bloco(dados_ocde, .stem = TRUE)
+ct_concstem <- agregar.bloco(dados_ocde, stem = TRUE)
 
 ct_bachareistem <- agregar.bloco(
 	dados_ocde,
-	.nivel = "ISCED11_6",
-	.stem = TRUE
+	nivel = "ISCED11_6",
+	stem = TRUE
 )
 
 ct_mestrestem <- agregar.bloco(
 	dados_ocde,
-	.nivel = "ISCED11_7",
-	.stem = TRUE
+	nivel = "ISCED11_7",
+	stem = TRUE
 )
 
 ct_doutorestem <- agregar.bloco(
 	dados_ocde,
-	.nivel = "ISCED11_8",
-	.stem = TRUE
+	nivel = "ISCED11_8",
+	stem = TRUE
 )
 
 # 2. Matriculados
@@ -235,14 +239,18 @@ ct_matot <- list()
 # dados da UNESCO abrangem período mais longo e maior número de países
 ct_matot$total <- dados_unesco[dados_unesco$indicatorId == "25053", ]
 
-ct_matot$sexo <- dados_unesco[dados_unesco$indicatorId %in% names(sexo_unesco), ]
+ct_matot$sexo <- dados_unesco[
+	dados_unesco$indicatorId %in% names(sexo_unesco),
+]
 ct_matot$sexo$sexo_nome <- factor(
 	unname(sexo_unesco[ct_matot$sexo$indicatorId]),
 	levels = c("Feminino", "Masculino")
 )
 ct_matot$sexo$indicatorId <- NULL
 
-ct_matot$inst <- dados_unesco[dados_unesco$indicatorId %in% names(inst_unesco), ]
+ct_matot$inst <- dados_unesco[
+	dados_unesco$indicatorId %in% names(inst_unesco),
+]
 ct_matot$inst$inst_nome <- factor(
 	unname(inst_unesco[ct_matot$inst$indicatorId]),
 	levels = c("Pública", "Privada")
@@ -256,7 +264,7 @@ ct_matot$campo <- agregar(
 		dados_ocde$EDUCATION_FIELD != "_T" &
 		dados_ocde$INST_TYPE_EDU == "INST_EDU",
 	],
-	.ref_var = "campo_nome"
+	ref_var = "campo_nome"
 )
 ct_matot$campo$campo_nome <- droplevels(
 	ct_matot$campo$campo_nome
@@ -265,6 +273,6 @@ ct_matot$campo$campo_nome <- droplevels(
 # 2.2 Matriculados em cursos STEM (CT_MATSTEM)
 ct_matstem <- agregar.bloco(
 	dados_ocde,
-	.medida = "ENRL",
-	.stem = TRUE
+	medida = "ENRL",
+	stem = TRUE
 )
