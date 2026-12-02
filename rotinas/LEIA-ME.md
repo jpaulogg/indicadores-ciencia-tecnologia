@@ -8,13 +8,13 @@ Este guia documenta o funcionamento interno das rotinas contidas na pasta `rotin
 
 O script `setup.R` define os parâmetros transversais a todas as rotinas. Ele deve ser carregado antes da execução individual de qualquer script do projeto.
 
-### A. Estrutura de Diretórios e Escopo Temporal
+### 1.1 Estrutura de Diretórios e Escopo Temporal
 * **`dl_dir`**: Caminho para as rotinas de download (`rotinas/downloads/`).
 * **`input_dir`**: Diretório das bases de dados brutas (`fontes/`).
 * **`output_dir`**: Diretório de exportação dos indicadores finais (`indicadores/`).
 * **`periodo`**: Janela temporal definida para a análise, cobrindo de **2000 a 2025** (`2000:2025`).
 
-### B. Dicionário Geopolítico (`mapa_paises`)
+### 1.2 Dicionário Geopolítico (`mapa_paises`)
 O data frame `mapa_paises` padroniza os **48 países** analisados pelo projeto, agrupados em 5 estratos do Sistema Nacional de Inovação segundo a classificação de **Ribeiro et al. (2026)**:
 * **`ISO3`**: Código alfabético de 3 letras da norma ISO (ex.: `USA`, `ISR`, `DEU`, `BRA`).
 * **`ISO2`**: Código alfabético de 2 letras da norma ISO (ex.: `US`, `IL`, `DE`, `BR`).
@@ -26,7 +26,7 @@ O data frame `mapa_paises` padroniza os **48 países** analisados pelo projeto, 
 
 ## 2. Detalhes Técnicos das Rotinas de Download (`downloads/`)
 
-### A. OCDE — Organização para a Cooperação e Desenvolvimento Econômico
+### 2.1 OCDE — Organização para a Cooperação e Desenvolvimento Econômico
 As chamadas da OCDE utilizam a **SDMX REST API** (`https://sdmx.oecd.org/public/rest/data/`).
 
 1. **Educação Superior (`educ_OCDE.R`)**:
@@ -54,7 +54,7 @@ As chamadas da OCDE utilizam a **SDMX REST API** (`https://sdmx.oecd.org/public/
 
 ---
 
-### B. UNESCO — Instituto de Estatística da UNESCO (UIS)
+### 2.2 UNESCO — Instituto de Estatística da UNESCO (UIS)
 As requisições da UNESCO consultam a API pública do UIS (`https://api.uis.unesco.org/api/public/data/indicators/export`).
 
 1. **Educação Superior (`educ_UNESCO.R`)**:
@@ -77,7 +77,7 @@ As requisições da UNESCO consultam a API pública do UIS (`https://api.uis.une
 
 ---
 
-### C. OIT — Organização Internacional do Trabalho (ILOSTAT)
+### 2.3 OIT — Organização Internacional do Trabalho (ILOSTAT)
 A rotina `ocup_OIT.R` conecta-se à API web do ILOSTAT (`https://rplumber.ilo.org/data/indicator/`).
 
 * **`EMP_STEM_SEX_STE_NB_A`**: Emprego em ocupações STEM em milhares de pessoas, por sexo (`SEX_T`, `SEX_F`, `SEX_M`) e agregação ocupacional (`STE_AGGREGATE_TOTAL`).
@@ -85,7 +85,7 @@ A rotina `ocup_OIT.R` conecta-se à API web do ILOSTAT (`https://rplumber.ilo.or
 
 ---
 
-### D. UNIDO — Organização das Nações Unidas para o Desenvolvimento Industrial
+### 2.4 UNIDO — Organização das Nações Unidas para o Desenvolvimento Industrial
 A rotina `comercio_UNIDO.R` consome a API da UNIDO enviando uma requisição JSON contendo as especificações do dataset.
 
 * **Base de Dados**: *Manufacturing Trade Database* (MTD).
@@ -97,7 +97,7 @@ A rotina `comercio_UNIDO.R` consome a API da UNIDO enviando uma requisição JSO
 
 ---
 
-### E. Banco Mundial (World Bank WDI)
+### 2.5 Banco Mundial (World Bank WDI)
 As rotinas `PIB_WDI.R` e `pop_WDI.R` consultam a API v2 do Banco Mundial.
 
 * **PIB**: `NY.GDP.MKTP.PP.CD` (PPP corrente internacional $) e `NY.GDP.MKTP.PP.KD` (PPP constante internacional $ de 2021).
@@ -105,8 +105,12 @@ As rotinas `PIB_WDI.R` e `pop_WDI.R` consultam a API v2 do Banco Mundial.
 
 ---
 
-### F. Web of Science (`artigos_WoS.py`)
-Rotina em Python controlada via Chrome DevTools Protocol (CDP) usando WebSocket para raspagem e consolidação incremental.
+### 2.6 Web of Science (`artigos_WoS.py`)
+Rotina em Python controlada via Chrome DevTools Protocol (CDP) usando WebSocket para raspagem e consolidação incremental. A rotina monta expressões para a Busca Avançada (Advanced Search) da Web of Science Core Collection combinando ano de publicação, macro-tópico de citação e tipo de documento. Essas expressões seguem o seguinte padrão:
+
+```
+PY={ano} AND TMAC="{cod_topico} {nome_topico}" AND DT=(Article)
+```
 
 * **10 Macro-Tópicos de Citação (TMAC)**:
   1. *Clinical & Life Sciences* (Código 1)
