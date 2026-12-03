@@ -157,7 +157,7 @@ agregar.bloco <- function(
 
 	# áreas STEM (não é possível desagregar por tipo de instituição).
 	# Ver a saída do comando:
-	# ```table(dados_ocde$EDUCATION_FIELD, dados_ocde$INST_TYPE_EDU)```
+	# `table(dados_ocde$EDUCATION_FIELD, dados_ocde$INST_TYPE_EDU)`
 	if .stem) {
 		df_stem <- df[
 			df$EDUCATION_FIELD %in% c("F05", "F06", "F07") &

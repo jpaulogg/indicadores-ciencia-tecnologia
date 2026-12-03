@@ -5,11 +5,12 @@
 # -------------------------------------------
 
 # diretórios de uso geral
-dl_dir    <- file.path(getwd() , "downloads")
-input_dir <- file.path(dirname(getwd()) , "fontes")
+dl_dir     <- file.path(getwd() , "downloads")
+input_dir  <- file.path(dirname(getwd()) , "fontes")
 output_dir <- file.path(dirname(getwd()) , "indicadores")
+exmpl_dir  <- file.path(dirname(getwd()) , "exemplos")
 
-for (d in c(dl_dir, input_dir, output_dir)) {
+for (d in c(dl_dir, input_dir, output_dir, exmpl_dir)) {
 	if (!dir.exists(d)) dir.create(d, recursive = TRUE)
 }
 
@@ -72,7 +73,7 @@ mapa_paises <- data.frame(
 		c(
 			rep('Ib', 4),
 			rep('I', 17),
-			'O',
+			'II_outlier',
 			rep('IIb', 15),
 			rep('II', 12)
 		),
