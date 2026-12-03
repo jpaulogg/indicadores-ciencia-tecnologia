@@ -7,7 +7,7 @@
 # PREPARAÇÃO DO AMBIENTE
 
 # carregar objetos de uso geral, como `periodo` e `mapa_paises`
-source("rotinas/setup.R", chdir)
+source("rotinas/setup.R", chdir = TRUE)
 
 # --------------------------------------------------------------
 # LEITURA DAS BASES AUXILIARES (POPULAÇÃO E PIB)
@@ -76,112 +76,90 @@ normalizar_iso3 <- function(cod) {
 }
 
 # Função para ponderar indicadores pela população (padrão: 100 mil hab.)
-ponderar_pop <- function(
+ponderar.pop <- function(
 	df,
 	pop = dados_pop,
 	mult = 1e5,
-	ind_pop = "SP.POP.TOTL"
+	ind_pop = "SP.POP.TOTL",
+	col_saida = "valor_pc"
 ) {
-	df$iso3 <- normalizar_iso3(df$cod_pais)
+	iso3 <- normalizar_iso3(df$cod_pais)
+	pop_sub <- pop[pop$Indicator.Code == ind_pop, ]
 
-	pop_sub <- pop[
-		pop$Indicator.Code == ind_pop,
-		c("Country.Code", "Year", "Value")
-	]
-
-	res <- merge(
-		df,
-		pop_sub,
-		by.x = c("iso3", "ano"),
-		by.y = c("Country.Code", "Year")
+	idx <- match(
+		paste(iso3, df$ano),
+		paste(pop_sub$Country.Code, pop_sub$Year)
 	)
 
-	res$valor_pc <- mult * res$valor / as.numeric(res$Value)
-	res$valor_pc[res$Value == 0] <- NA_real_
-	res
+	pop_val <- as.numeric(pop_sub$Value[idx])
+	df[[col_saida]] <- ifelse(
+		pop_val == 0, NA_real_,
+		mult * df$valor / pop_val
+	)
+	df
 }
 
 # Função para ponderar indicadores pelo PIB (padrão: 1 bilhão US$)
-ponderar_pib <- function(
-	df,
-	pib = dados_pib,
-	mult = 1e9,
-	ind_pib = "NY.GDP.MKTP.PP.KD"
-) {
-	df$iso3 <- ifelse(
-		nchar(df$cod_pais) == 2,
-		mapa_paises$ISO3[match(df$cod_pais, mapa_paises$ISO2)],
-		df$cod_pais
-	)
-
-	pib_sub <- pib[
-		pib$Indicator.Code == ind_pib,
-		c("Country.Code", "Year", "Value")
-	]
-
-	res <- merge(
-		df,
-		pib_sub,
-		by.x = c("iso3", "ano"),
-		by.y = c("Country.Code", "Year")
-	)
-
-	res$valor_pib <- mult * res$valor / as.numeric(res$Value)
-	res$valor_pib[res$Value == 0] <- NA_real_
-	res
-}
+#ponderar.pib <- function(
+#	df,
+#	pib = dados_pib,
+#	mult = 1e9,
+#	ind_pib = "NY.GDP.MKTP.PP.KD"
+#) {
 
 # --------------------------------------------------------------
 # PRODUÇÃO CIENTÍFICO-TECNOLÓGICA
 
+paises_artigos <- c(
+	"Brasil", "África do Sul", "Alemanha", "China", "Coreia do Sul",
+	"Estados Unidos", "França", "Itália", "México", "Rússia"
+)
+
 artigos_dir <- file.path(output_dir, "CT_ARTIGOS")
 artigos_total <- read.csv(
-	file.path(artigos_dir, "CT_ARTIGOS_total.csv")
+	file.path(artigos_dir, "CT_ARTIGOS_total.csv"),
+	colClasses = c("pais" = "factor")
 )
+artigos_total <- ponderar.pop(artigos_total)
 
-paises_selecionados1 <- c(
-	"BRA", "ZAF", "DEU", "CHN", "KOR", "USA", "FRA", "ITA", "MEX", "RUS"
-)
+# Tabela - Número de artigos científicos publicados por cem mil
+#          habitantes, países selecionados, 2018-2025.
 
-# Tabela - Número de artigos científicos publicados por cem mil habitantes,
-#          países selecionados, 2018-2025.
-
-artigos_pc <- ponderar_pop(artigos_total, mult = 1e5)
-
-tab1_long <- artigos_pc[
-	artigos_pc$iso3 %in% paises_selecionados1 &
-	artigos_pc$ano %in% 2018:2025,
+artigos_tot_pc <- artigos_total[
+	artigos_total$pais %in% paises_artigos &
+	artigos_total$ano %in% 2018:2025,
+	c("pais", "ano", "valor")
 ]
 
-ordem_paises1 <- mapa_paises$Nome_Completo[
-	match(paises_selecionados1, mapa_paises$ISO3)
-]
-tab1_long$pais <- factor(tab1_long$pais, levels = ordem_paises1)
+artigos_tot_pc$pais <- droplevels(artigos_tot_pc$pais)
+artigos_tot_pc$pais <- relevel(artigos_tot_pc$pais, ref = "Brasil")
+artigos_tot_pc <- artigos_tot_pc[order(artigos_tot_pc$pais), ]
 
-mat_tab1 <- tapply(
-	tab1_long$valor_pc,
-	list(tab1_long$pais, tab1_long$ano),
+tab_artigos_tot_pc <- tapply(
+	artigos_tot_pc$valor_pc,
+	list(artigos_tot_pc$pais, artigos_tot_pc$ano),
 	FUN = function(x) round(x[1], 1)
 )
 
-tabela_1 <- cbind(
-	Países = rownames(mat_tab1),
-	as.data.frame(mat_tab1, check.names = FALSE)
+tab_artigos_tot_pc <- cbind(
+	Países = rownames(tab_artigos_tot_pc),
+	as.data.frame(tab_artigos_tot_pc, check.names = FALSE)
 )
-rownames(tabela_1) <- NULL
+rownames(tab_artigos_tot_pc) <- NULL
 
-write.csv2(
-	tabela_1,
-	file = file.path(exemplos_dir, "tabela_01_artigos_per_capita.csv"),
+write.csv(
+	tab_artigos_tot_pc,
+	file = file.path(exemplos_dir, "tabela_artigos_tot_pc.csv"),
 	row.names = FALSE,
 	fileEncoding = "UTF-8"
 )
 
-# Gráfico – Número de artigos científicos publicados por cem mil habitantes,
-#           Brasil, África do Sul, China, México e Rússia, 2001-2025.
+# Gráfico – Número de artigos científicos publicados por cem mil
+#           habitantes, Brasil, África do Sul, China, México e Rússia,
+#           2001-2025.
 
-# Tabela – Depósitos de patentes no escritório USPTO por US$ bilhão de PIB,
-#          países selecionados, 2018-2025.
+# Tabela – Depósitos de patentes no escritório USPTO por US$ bilhão
+#          de PIB, países selecionados, 2018-2025.
 
 patuspto_dir   <- file.path(output_dir, "CT_PATUSPTO")
 patuspto_total <- read.csv(file.path(patuspto_dir, "CT_PATUSPTO_total.csv"))
@@ -189,12 +167,12 @@ patuspto_total <- read.csv(file.path(patuspto_dir, "CT_PATUSPTO_total.csv"))
 patuspto_pib <- ponderar_pib(patuspto_total, mult = 1e9)
 
 tab_pat_long <- patuspto_pib[
-	patuspto_pib$iso3 %in% paises_selecionados1 &
+	patuspto_pib$iso3 %in% paises_artigos &
 	patuspto_pib$ano %in% 2018:2025,
 ]
 
 ordem_paises1 <- mapa_paises$Nome_Completo[
-	match(paises_selecionados1, mapa_paises$ISO3)
+	match(paises_artigos, mapa_paises$ISO3)
 ]
 tab_pat_long$pais <- factor(tab_pat_long$pais, levels = ordem_paises1)
 
@@ -210,11 +188,15 @@ tabela_patentes <- cbind(
 )
 rownames(tabela_patentes) <- NULL
 
-# Gráfico – Depósitos de patentes no escritório USPTO por US$ bilhão de PIB,
-#           Brasil, África do Sul, China, México e Rússia, 2000-2025.
+# Gráfico – Depósitos de patentes no escritório USPTO, por US$ bilhão
+#           de PIB, Brasil, África do Sul, China, México e Rússia,
+#           2000-2025.
 
 # --------------------------------------------------------------
 # EDUCAÇÃO SUPERIOR
+
+grupo1 <- c("DEU", "CAN", "KOR", "USA", "ISR", "JAP", "GBR")
+grupo2 <- c("BRA", "ESP", "FRA", "ITA", "MEX", "POR")
 
 # Tabela – Taxa de concluintes em cursos de bacharelado, mestrado
 #          ou doutorado por cem mil habitantes, países selecionados,
@@ -227,11 +209,9 @@ rownames(tabela_patentes) <- NULL
 #          Nota: Esses agrupamentos foram feitos com base no trabalho de
 #                Ribeiro, Bernardes e Albuquerque (2026b).
 
-grupo1 <- c("DEU", "CAN", "KOR", "USA", "ISR", "JAP", "GBR")
-grupo2 <- c("BRA", "ESP", "FRA", "ITA", "MEX", "POR")
-
-# Gráfico – Participação percentual de concluintes em cursos de bacharelado
-#           em áreas STEM, Brasil e agrupamentos de países, 2017-2025.
+# Gráfico – Participação percentual de concluintes em cursos de
+#           bacharelado em áreas STEM, Brasil e agrupamentos de países,
+#           2017-2025.
 #
 #           Nota: mesmos agrupamentos da tabela anterior.
 
